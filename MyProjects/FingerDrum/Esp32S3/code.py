@@ -9,7 +9,9 @@ from adafruit_midi.control_change import ControlChange
 from adafruit_midi.system_exclusive import SystemExclusive
 
 import ip_device
-print("Idop starting wsp32 code.py")
+from esp32s3_display import Esp32S3_Display
+from esp32s3_piezo import Esp32S3_Piezo
+print("Idop starting Esp32S3 code.py")
 # הגדרת לחצן ה-BOOT המו
 class TestMode:
     OFF = 0
@@ -35,7 +37,11 @@ btn_boot.pull = digitalio.Pull.UP
 
 # ip_device.blink(3)
 ip_device.blink_rgb()
-ip_device.lcd_test()
+
+display = Esp32S3_Display()
+display.print("Hello 1\nLine2")
+
+piezo = Esp32S3_Piezo(sensor_number=1)
 
 def on_button_boot_clicked():
     global mode
@@ -52,6 +58,16 @@ midi = adafruit_midi.MIDI(
     midi_out=usb_midi.ports[1],
     out_channel=MIDI_CHANNEL
 )
+
+def on_drum_hit(sensor_number):
+    print("Drum hit callback received sensor", sensor_number)
+    midi_note = 59 + sensor_number
+    midi.send(NoteOn(midi_note, 100))
+    time.sleep(0.1)
+    midi.send(NoteOff(midi_note, 0))
+
+piezo.register_drum_hit_handler(on_drum_hit)
+
 # מענה ל-Universal Device Inquiry כדי ש-Reason תזהה את המקלדת בסריקה
 IDENTITY_REPLY = SystemExclusive(
     [0x7E, 0x00, 0x06, 0x02],
@@ -85,13 +101,7 @@ while True:
             last_ping = time.monotonic()
             print("Sent test note C4")
 
-    # read device code
-    is_on = ip_device.read_piezo()
-    if is_on==1:
-        midi.send(NoteOn(60, 100))
-        time.sleep(0.1)
-        midi.send(NoteOff(60, 0))
-        print("Sent test note C4")
+    piezo.update()
 
     time.sleep(0.005)
 
