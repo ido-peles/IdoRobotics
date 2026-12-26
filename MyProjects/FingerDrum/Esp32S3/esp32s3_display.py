@@ -18,6 +18,7 @@ class Esp32S3_Display(object):
         self.i2c = i2c
         self.address = address
         self.initialized = False
+        self.backlight_on = True
 
     def _find_address(self):
         if self.address is not None:
@@ -37,7 +38,19 @@ class Esp32S3_Display(object):
         )
 
     def _write_byte(self, data):
-        self.i2c.writeto(self.address, bytes([data | self.BACKLIGHT]))
+        backlight = self.BACKLIGHT if self.backlight_on else 0
+        self.i2c.writeto(self.address, bytes([data | backlight]))
+
+    def set_backlight(self, enabled):
+        while not self.i2c.try_lock():
+            time.sleep(0.001)
+
+        try:
+            self._find_address()
+            self.backlight_on = bool(enabled)
+            self._write_byte(0)
+        finally:
+            self.i2c.unlock()
 
     def _strobe(self, data):
         self._write_byte(data | self.ENABLE)
